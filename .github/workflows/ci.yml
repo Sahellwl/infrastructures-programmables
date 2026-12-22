@@ -1,0 +1,35 @@
+# Workflow statique : les composants sont ecrits en dur.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  terraform:
+    name: terraform
+    # Jamais de secrets pour une Pull Request venant d'un fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [dev/network, dev/application]
+    uses: ./.github/workflows/ci-component.yml
+    with:
+      component: ${{ matrix.component }}
+    secrets: inherit
+
+  # Seul statut exige par la protection de main.
+  check:
+    name: check
+    if: always()
+    needs: [terraform]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: re-actors/alls-green@release/v1
+        with:
+          jobs: ${{ toJSON(needs) }}
