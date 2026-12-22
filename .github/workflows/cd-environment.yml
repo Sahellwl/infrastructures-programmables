@@ -1,0 +1,41 @@
+# Un environnement : network d'abord, puis les autres composants.
+name: CD environnement
+
+on:
+  workflow_call:
+    inputs:
+      env:
+        required: true
+        type: string
+      network:
+        required: true
+        type: boolean
+      others:
+        description: Tableau JSON des autres composants modifies
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  network:
+    if: inputs.network
+    uses: ./.github/workflows/cd-component.yml
+    with:
+      component: ${{ inputs.env }}/network
+    secrets: inherit
+
+  others:
+    needs: network
+    # network ignore (non modifie) : on continue. network en echec : on s'arrete.
+    if: ${{ !cancelled() && needs.network.result != 'failure' && inputs.others != '[]' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJson(inputs.others) }}
+    uses: ./.github/workflows/cd-component.yml
+    with:
+      component: ${{ matrix.component }}
+    secrets: inherit

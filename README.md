@@ -7,7 +7,7 @@ et une instance EC2 servant une page Nginx.
 ## Organisation
 
 ```
-scripts/                 amorçage des buckets d'état, masquage du numéro de compte
+scripts/                 amorçage des buckets, détection des composants, masquage
 terraform/modules/       network (VPC) et application (security group, EC2)
 terraform/environments/  un dossier par environnement et par composant
 .github/workflows/       intégration et déploiement continus
@@ -80,13 +80,32 @@ Le dépôt est public : le numéro de compte AWS est masqué, et le plan binaire
 openssl enc -d -aes-256-cbc -pbkdf2 -in tfplan.enc -out tfplan
 ```
 
-Limite du workflow statique : ajouter staging a demandé d'ajouter deux entrées à la matrice de
-la CI et deux jobs au CD.
-
 ## Protection de `main`
 
 Pull Request obligatoire, une approbation, statut `check` réussi, règles appliquées aussi à
 l'administrateur.
+
+## Pipelines dynamiques
+
+Démarche inspirée de l'article de Zencore,
+[The only Terraform pipeline you will ever need](https://medium.com/zencore/the-only-terraform-pipeline-you-will-ever-need-github-actions-for-multi-environment-deployments-a2cb25d72473),
+adaptée à AWS et à ce dépôt. L'unité de déploiement est un dossier
+`terraform/environments/<env>/<composant>` contenant des fichiers `.tf`.
+`scripts/detect_components.sh` liste ceux que la Pull Request ou la fusion modifie ; une
+matrice les traite. Ajouter un environnement ou un composant ne demande qu'un dossier.
+
+- **Ordre** : un appel de `ci-environment.yml` / `cd-environment.yml` par environnement, qui
+  traite `network` puis les autres composants. Si `network` échoue, la suite de cet
+  environnement est abandonnée ; les environnements restent indépendants, et l'attente de
+  l'approbation de prod ne bloque ni dev ni staging. Ces fichiers sont des sous-workflows
+  réutilisables : il n'y a qu'un point d'entrée pour la CI et un pour le CD.
+- **Infracost** : sur tous les composants, `network` (NAT Gateways) et `application` (EC2)
+  ayant chacun des coûts fixes.
+- **Plan de `application` en CI** : impossible tant que `network` n'est pas déployé ; le
+  commentaire le signale et les autres contrôles s'exécutent.
+- **Modules** : conformément au tableau des scénarios, modifier un module ne déclenche aucun
+  déploiement. Pour l'appliquer, modifier aussi un composant qui l'utilise.
+- **Suppressions** : retirer un dossier ne détruit rien ; lancer `terraform destroy` avant.
 
 ## Pull Requests
 

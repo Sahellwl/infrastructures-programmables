@@ -1,4 +1,4 @@
-# Controle d'un composant : appele par ci.yml.
+# Controle d'un composant : appele par ci-environment.yml.
 name: CI composant
 
 on:
