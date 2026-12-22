@@ -9,3 +9,4 @@ de prod.
 |---|---|---|---|
 | 22/12/2026, fiches 1 à 3 | Buckets d'état, modules Terraform dev, CI | Modules propres au projet, un état par composant | fmt, validate, Checkov, actionlint |
 | 22/12/2026, fiche 4 | Workflow de deploiement continu | Plan enregistre puis applique, artefact chiffre, approbation par issue | Execution reelle, pause puis approbation, controle HTTP |
+| 22/12/2026, fiche 4 | Ajout de staging et approbation reservee a prod | Memes modules, nouvelles valeurs | HTTP, CIDR, types d'instance, port 22 ferme, destruction |
