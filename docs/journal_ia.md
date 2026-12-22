@@ -11,3 +11,5 @@ de prod.
 | 22/12/2026, fiche 4 | Workflow de deploiement continu | Plan enregistre puis applique, artefact chiffre, approbation par issue | Execution reelle, pause puis approbation, controle HTTP |
 | 22/12/2026, fiche 4 | Ajout de staging et approbation reservee a prod | Memes modules, nouvelles valeurs | HTTP, CIDR, types d'instance, port 22 ferme, destruction |
 | 22/12/2026, fiche 5 | Detection des composants modifies et workflows dynamiques | Matrice construite par script, network en premier, ajout de prod sans toucher aux workflows | Test local du script (9 cas) et cinq Pull Requests d'essai |
+| 22/12/2026, fiche 5 | Deploiement de prod par le pipeline dynamique | Seuls les deux dossiers de prod ajoutes | Deux approbations, deux NAT Gateways, HTTP, puis destruction |
+| 22/12/2026, livrables | Verification du depot et des captures avant publication | Captures recadrees, README complete | Recherche de numero de compte par reconnaissance de texte sur le poste |

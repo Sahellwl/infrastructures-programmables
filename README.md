@@ -27,6 +27,11 @@ les fichiers `backend.tf` et la variable `state_bucket`.
 ./scripts/create_bucket.sh
 ```
 
+## Prérequis
+
+Secrets GitHub Actions : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et `AWS_SESSION_TOKEN`
+(Learner Lab, à renouveler à chaque session), `INFRACOST_API_KEY` et `PLAN_PASSPHRASE`.
+
 ## Utilisation locale
 
 ```bash
@@ -36,6 +41,9 @@ terraform apply
 ```
 
 Puis la même chose dans `dev/application`. La sortie `public_dns` donne l'adresse de la page.
+
+Destruction, dans l'ordre inverse : `terraform destroy` dans `dev/application`, puis dans
+`dev/network`. Le pipeline ne détruit rien.
 
 ## Choix techniques
 
@@ -106,6 +114,19 @@ matrice les traite. Ajouter un environnement ou un composant ne demande qu'un do
 - **Modules** : conformément au tableau des scénarios, modifier un module ne déclenche aucun
   déploiement. Pour l'appliquer, modifier aussi un composant qui l'utilise.
 - **Suppressions** : retirer un dossier ne détruit rien ; lancer `terraform destroy` avant.
+
+## Composants
+
+Six unités de déploiement, chacune avec son état : `network` et `application` pour `dev`,
+`staging` et `prod`.
+
+Avec les workflows statiques de la fiche 4, ajouter `staging` demandait deux dossiers, sa
+présence dans la liste de la CI et deux jobs dans le CD. Depuis les workflows dynamiques,
+`prod` n'a demandé que ses deux dossiers.
+
+## Preuves
+
+Voir [`docs/preuves`](docs/preuves/README.md).
 
 ## Pull Requests
 
