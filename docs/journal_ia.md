@@ -8,3 +8,4 @@ de prod.
 | Date et étape | Demande à l'IA | Ce qui a été retenu | Ce qui a été vérifié |
 |---|---|---|---|
 | 22/12/2026, fiches 1 à 3 | Buckets d'état, modules Terraform dev, CI | Modules propres au projet, un état par composant | fmt, validate, Checkov, actionlint |
+| 22/12/2026, fiche 4 | Workflow de deploiement continu | Plan enregistre puis applique, artefact chiffre, approbation par issue | Execution reelle, pause puis approbation, controle HTTP |
