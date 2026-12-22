@@ -1,0 +1,70 @@
+Preuves fiche 2 : environnement dev, 22/12/2026
+
+$ curl http://ec2-18-209-9-173.compute-1.amazonaws.com
+<h1>heh - dev</h1>
+
+Port 22 :
+aucune réponse (fermé)
+
+$ aws ec2 describe-vpcs --filters Name=tag:Environment,Values=dev --query Vpcs[].{Nom:Tags[?Key==`Name`]|[0].Value,CIDR:CidrBlock} --output table
+-----------------------------
+|       DescribeVpcs        |
++---------------+-----------+
+|     CIDR      |    Nom    |
++---------------+-----------+
+|  10.10.0.0/16 |  heh-dev  |
++---------------+-----------+
+
+$ aws ec2 describe-vpc-attribute --vpc-id vpc-09780a0b2a747b4f4 --attribute enableDnsHostnames --query *.Value --output text
+True
+
+$ aws ec2 describe-vpc-attribute --vpc-id vpc-09780a0b2a747b4f4 --attribute enableDnsSupport --query *.Value --output text
+True
+
+$ aws ec2 describe-subnets --filters Name=tag:Environment,Values=dev --query sort_by(Subnets,&CidrBlock)[].{Nom:Tags[?Key==`Name`]|[0].Value,CIDR:CidrBlock,Zone:AvailabilityZone} --output table
+----------------------------------------------------------------
+|                        DescribeSubnets                       |
++-----------------+------------------------------+-------------+
+|      CIDR       |             Nom              |    Zone     |
++-----------------+------------------------------+-------------+
+|  10.10.1.0/24   |  heh-dev-private-us-east-1a  |  us-east-1a |
+|  10.10.101.0/24 |  heh-dev-public-us-east-1a   |  us-east-1a |
+|  10.10.102.0/24 |  heh-dev-public-us-east-1b   |  us-east-1b |
+|  10.10.2.0/24   |  heh-dev-private-us-east-1b  |  us-east-1b |
++-----------------+------------------------------+-------------+
+
+$ aws ec2 describe-nat-gateways --filter Name=tag:Environment,Values=dev Name=state,Values=available --query NatGateways[].{Nom:Tags[?Key==`Name`]|[0].Value,Etat:State} --output table
+--------------------------------
+|      DescribeNatGateways     |
++------------+-----------------+
+|    Etat    |       Nom       |
++------------+-----------------+
+|  available |  heh-dev-nat-1  |
++------------+-----------------+
+
+$ aws ec2 describe-instances --filters Name=tag:Environment,Values=dev Name=instance-state-name,Values=running --query Reservations[].Instances[].{Nom:Tags[?Key==`Name`]|[0].Value,Type:InstanceType,Zone:Placement.AvailabilityZone,IP:PublicIpAddress,Cle:KeyName} --output table
+-------------------------------------------------------------------
+|                        DescribeInstances                        |
++------+---------------+--------------+------------+--------------+
+|  Cle |      IP       |     Nom      |   Type     |    Zone      |
++------+---------------+--------------+------------+--------------+
+|  None|  18.209.9.173 |  heh-dev-web |  t3.micro  |  us-east-1a  |
++------+---------------+--------------+------------+--------------+
+
+$ aws ec2 describe-security-groups --filters Name=group-name,Values=heh-dev-web --query SecurityGroups[0].{Entrant:IpPermissions[].[IpProtocol,FromPort,ToPort,IpRanges[0].CidrIp],Sortant:IpPermissionsEgress[].[IpProtocol,IpRanges[0].CidrIp]} --output json
+{
+    "Entrant": [
+        [
+            "tcp",
+            80,
+            80,
+            "0.0.0.0/0"
+        ]
+    ],
+    "Sortant": [
+        [
+            "-1",
+            "0.0.0.0/0"
+        ]
+    ]
+}
