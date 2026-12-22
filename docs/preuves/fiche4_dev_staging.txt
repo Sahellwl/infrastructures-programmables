@@ -1,0 +1,33 @@
+Dev et staging deployes par le pipeline CD (22/12/2026)
+Execution : https://github.com/Sahellwl/infrastructures-programmables/actions/runs/51164758474
+
+== dev
+VPC : 10.10.0.0/16
+Sous-reseaux :
+heh-dev-private-us-east-1a	10.10.1.0/24	us-east-1a
+heh-dev-public-us-east-1a	10.10.101.0/24	us-east-1a
+heh-dev-public-us-east-1b	10.10.102.0/24	us-east-1b
+heh-dev-private-us-east-1b	10.10.2.0/24	us-east-1b
+NAT Gateways : 1
+Instance (type, zone, cle SSH) : t3.micro	us-east-1a	None
+Security group web, entrant (protocole, ports, source) :
+tcp	80	80	0.0.0.0/0
+HTTP : <h1>heh - dev</h1>
+Port 22 : ferme (aucune reponse)
+
+== staging
+VPC : 10.20.0.0/16
+Sous-reseaux :
+heh-staging-private-us-east-1a	10.20.1.0/24	us-east-1a
+heh-staging-public-us-east-1a	10.20.101.0/24	us-east-1a
+heh-staging-public-us-east-1b	10.20.102.0/24	us-east-1b
+heh-staging-private-us-east-1b	10.20.2.0/24	us-east-1b
+NAT Gateways : 1
+Instance (type, zone, cle SSH) : t3.small	us-east-1a	None
+Security group web, entrant (protocole, ports, source) :
+tcp	80	80	0.0.0.0/0
+HTTP : <h1>heh - staging</h1>
+Port 22 : ferme (aucune reponse)
+
+Destruction apres collecte (application puis network) : staging 2 et 16 ressources, dev 2 et 16.
+Aucune NAT Gateway active ensuite.

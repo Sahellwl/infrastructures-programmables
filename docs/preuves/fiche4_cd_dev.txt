@@ -1,0 +1,16 @@
+Deploiement continu de dev et test d'approbation (22/12/2026, heures UTC)
+
+Execution CD : https://github.com/Sahellwl/infrastructures-programmables/actions/runs/51160364182
+Demande d'approbation (test force sur dev/network) : https://github.com/Sahellwl/infrastructures-programmables/issues/3
+
+20:20:53  fusion de la Pull Request 2
+20:21:38  le job dev/network attend l'approbation
+20:24:20  approbation par Sahellwl (commentaire "approve")
+20:26:07  dev/network : Apply complete, 16 added, 0 changed, 0 destroyed
+20:27:01  dev/application : Apply complete, 2 added, 0 changed, 0 destroyed (sans approbation)
+
+Verification HTTP (les premiers essais echouent le temps que nginx s'installe, puis reussite) :
+<h1>heh - dev</h1>
+
+Artefacts : plan-dev-network et plan-dev-application, chiffres, supprimes apres un jour.
+Journal de l'execution : aucun numero de compte AWS.
