@@ -1,0 +1,163 @@
+# Controle d'un composant : appele par ci.yml.
+name: CI composant
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: Dossier sous terraform/environments, par exemple dev/network
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  terraform:
+    name: ${{ inputs.component }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform/environments/${{ inputs.component }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        id: fmt
+        continue-on-error: true
+        working-directory: terraform
+        run: terraform fmt -check -recursive -diff
+
+      - name: Terraform init
+        id: init
+        continue-on-error: true
+        run: terraform init -input=false -no-color
+
+      - name: Terraform validate
+        id: validate
+        continue-on-error: true
+        run: terraform validate -no-color
+
+      # Le composant application lit l'etat de network : sans network deploye,
+      # aucun plan n'est possible.
+      - name: Dependance network
+        id: network
+        run: |
+          ready=true
+          if [ "$(basename "$PWD")" != network ] && [ -d ../network ]; then
+            terraform -chdir=../network init -input=false -no-color >/dev/null
+            terraform -chdir=../network output -json | jq -e 'has("vpc_id")' >/dev/null || ready=false
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - name: Terraform plan
+        id: plan
+        if: steps.network.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          terraform plan -input=false -no-color 2>&1 | bash "$GITHUB_WORKSPACE/scripts/mask.sh" | tee "$RUNNER_TEMP/plan.txt"
+
+      - name: Checkov
+        id: checkov
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pip install --quiet checkov==3.4.15
+          checkov -d . --framework terraform --quiet --compact 2>&1 | bash "$GITHUB_WORKSPACE/scripts/mask.sh" | tee "$RUNNER_TEMP/checkov.txt"
+
+      - uses: infracost/actions/setup@v5
+        continue-on-error: true
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      # Cout du composant sur la branche cible, puis ecart apporte par la PR.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Infracost
+        id: infracost
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          base="$GITHUB_WORKSPACE/base/terraform/environments/${{ inputs.component }}"
+          if [ -d "$base" ]; then
+            infracost breakdown --path "$base" --format json --out-file "$RUNNER_TEMP/base.json"
+            infracost diff --path . --compare-to "$RUNNER_TEMP/base.json" --no-color > "$RUNNER_TEMP/diff.txt"
+          fi
+          infracost breakdown --path . --no-color > "$RUNNER_TEMP/cost.txt"
+          cat "$RUNNER_TEMP/diff.txt" 2>/dev/null >> "$RUNNER_TEMP/cost.txt" || true
+          cat "$RUNNER_TEMP/cost.txt"
+
+      - name: Commentaire sur la Pull Request
+        if: always()
+        uses: actions/github-script@v9
+        env:
+          COMPONENT: ${{ inputs.component }}
+          FMT: ${{ steps.fmt.outcome }}
+          INIT: ${{ steps.init.outcome }}
+          VALIDATE: ${{ steps.validate.outcome }}
+          CHECKOV: ${{ steps.checkov.outcome }}
+          PLAN: ${{ steps.plan.outcome }}
+          INFRACOST: ${{ steps.infracost.outcome }}
+          NETWORK_READY: ${{ steps.network.outputs.ready }}
+        with:
+          script: |
+            const fs = require('fs')
+            const read = (name) => {
+              const file = `${process.env.RUNNER_TEMP}/${name}`
+              if (!fs.existsSync(file)) return ''
+              const text = fs.readFileSync(file, 'utf8')
+              return text.length > 20000 ? '[début tronqué]\n' + text.slice(-20000) : text
+            }
+            const label = { success: 'réussi', failure: 'ÉCHEC', skipped: 'non exécuté' }
+            const block = (title, text) => text
+              ? `<details><summary>${title}</summary>\n\n\`\`\`\n${text}\n\`\`\`\n\n</details>\n` : ''
+            const env = process.env
+            const rows = [['Format', env.FMT], ['Initialisation', env.INIT],
+              ['Validation', env.VALIDATE], ['Checkov', env.CHECKOV],
+              ['Plan', env.PLAN], ['Infracost', env.INFRACOST]]
+              .map(([name, status]) => `| ${name} | ${label[status] || 'non exécuté'} |`).join('\n')
+            const failed = read('checkov.txt').split('\n')
+              .reduce((list, line, i, lines) => {
+                if (line.startsWith('Check: ') && (lines[i + 1] || '').includes('FAILED'))
+                  list.push(`- ${line.slice(7)} (${lines[i + 1].trim().replace('FAILED for resource: ', '')})`)
+                return list
+              }, [])
+            let body = `### terraform/environments/${env.COMPONENT}\n\n`
+            body += `| Étape | Statut |\n|---|---|\n${rows}\n\n`
+            if (env.NETWORK_READY === 'false')
+              body += 'Plan non exécuté : le composant network de cet environnement n\'est pas déployé.\n\n'
+            if (failed.length) body += `**Règles Checkov en échec**\n\n${failed.join('\n')}\n\n`
+            body += block('Plan Terraform', read('plan.txt'))
+            body += block('Estimation des coûts (Infracost)', read('cost.txt'))
+            await github.rest.issues.createComment({
+              ...context.repo, issue_number: context.issue.number, body })
+
+      - name: Verification finale
+        if: always()
+        run: |
+          echo "fmt=${{ steps.fmt.outcome }} init=${{ steps.init.outcome }} validate=${{ steps.validate.outcome }} plan=${{ steps.plan.outcome }} checkov=${{ steps.checkov.outcome }}"
+          [[ "${{ steps.fmt.outcome }}" != failure && "${{ steps.init.outcome }}" != failure &&
+             "${{ steps.validate.outcome }}" != failure && "${{ steps.plan.outcome }}" != failure &&
+             "${{ steps.checkov.outcome }}" != failure ]]
