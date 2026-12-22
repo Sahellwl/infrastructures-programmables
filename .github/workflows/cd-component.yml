@@ -1,4 +1,4 @@
-# Deploiement d'un composant : appele par cd.yml.
+# Deploiement d'un composant : appele par cd-environment.yml.
 name: CD composant
 
 on:

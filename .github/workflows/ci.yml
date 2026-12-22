@@ -1,4 +1,4 @@
-# Workflow statique : les composants sont ecrits en dur.
+# Workflow dynamique : seuls les composants modifies sont controles.
 name: CI
 
 on:
@@ -10,26 +10,47 @@ permissions:
   pull-requests: write
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      environments: ${{ steps.detect.outputs.environments }}
+    steps:
+      # HEAD est le commit de fusion de la PR : HEAD^1 est la branche cible.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: detect
+        run: |
+          environments=$(bash scripts/detect_components.sh HEAD^1 HEAD)
+          echo "environments=$environments" | tee -a "$GITHUB_OUTPUT"
+
   terraform:
-    name: terraform
+    name: ${{ matrix.target.env }}
+    needs: detect
     # Jamais de secrets pour une Pull Request venant d'un fork.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      needs.detect.outputs.environments != '[]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     strategy:
       fail-fast: false
       matrix:
-        component: [dev/network, dev/application, staging/network, staging/application]
-    uses: ./.github/workflows/ci-component.yml
+        target: ${{ fromJson(needs.detect.outputs.environments) }}
+    uses: ./.github/workflows/ci-environment.yml
     with:
-      component: ${{ matrix.component }}
+      network: ${{ matrix.target.network }}
+      env: ${{ matrix.target.env }}
+      others: ${{ toJson(matrix.target.others) }}
     secrets: inherit
 
   # Seul statut exige par la protection de main.
   check:
     name: check
     if: always()
-    needs: [terraform]
+    needs: [detect, terraform]
     runs-on: ubuntu-latest
     steps:
       - uses: re-actors/alls-green@release/v1
         with:
+          # terraform ne peut etre ignore que si aucun composant n'a change.
+          allowed-skips: ${{ needs.detect.outputs.environments == '[]' && 'terraform' || '' }}
           jobs: ${{ toJSON(needs) }}

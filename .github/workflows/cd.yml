@@ -1,4 +1,4 @@
-# Workflow statique : un job par composant, network avant application.
+# Workflow dynamique : seuls les composants modifies par la fusion sont deployes.
 name: CD
 
 on:
@@ -10,28 +10,32 @@ permissions:
   issues: write
 
 jobs:
-  dev-network:
-    uses: ./.github/workflows/cd-component.yml
-    with:
-      component: dev/network
-    secrets: inherit
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      environments: ${{ steps.detect.outputs.environments }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: detect
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          environments=$(bash scripts/detect_components.sh "$BEFORE" "$GITHUB_SHA")
+          echo "environments=$environments" | tee -a "$GITHUB_OUTPUT"
 
-  dev-application:
-    needs: dev-network
-    uses: ./.github/workflows/cd-component.yml
+  deploy:
+    name: ${{ matrix.target.env }}
+    needs: detect
+    if: needs.detect.outputs.environments != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.detect.outputs.environments) }}
+    uses: ./.github/workflows/cd-environment.yml
     with:
-      component: dev/application
-    secrets: inherit
-
-  staging-network:
-    uses: ./.github/workflows/cd-component.yml
-    with:
-      component: staging/network
-    secrets: inherit
-
-  staging-application:
-    needs: staging-network
-    uses: ./.github/workflows/cd-component.yml
-    with:
-      component: staging/application
+      network: ${{ matrix.target.network }}
+      env: ${{ matrix.target.env }}
+      others: ${{ toJson(matrix.target.others) }}
     secrets: inherit
