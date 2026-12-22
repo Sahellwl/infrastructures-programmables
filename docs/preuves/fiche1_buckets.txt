@@ -1,0 +1,8 @@
+Preuves fiche 1 : buckets d'état
+
+$ aws s3 ls
+2026-12-22 20:13:21 heh-tfstate-dev-sahellwl
+2026-12-22 20:13:33 heh-tfstate-prod-sahellwl
+2026-12-22 20:13:27 heh-tfstate-staging-sahellwl
+
+Chaque bucket : versionnage activé, chiffrement AES256, accès public bloqué, HTTP refusé.

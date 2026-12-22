@@ -1,0 +1,16 @@
+Preuves fiche 4 : protection de main, 22/12/2026
+
+Règle : check « check » exigé, 1 approbation, appliquée aux administrateurs.
+
+1. PR 1 avec check en échec et sans approbation :
+{"mergeStateStatus":"BLOCKED","reviewDecision":"REVIEW_REQUIRED"}
+
+2. Commit direct sur main (commit vide, depuis une branche temporaire) :
+remote: error: GH006: Protected branch update failed for refs/heads/main.        
+remote: 
+remote: - Changes must be made through a pull request.        
+remote: 
+remote: - Required status check "check" is expected.        
+To https://github.com/Sahellwl/infrastructures-programmables.git
+ ! [remote rejected] essai-direct -> main (protected branch hook declined)
+error: failed to push some refs to 'https://github.com/Sahellwl/infrastructures-programmables.git'

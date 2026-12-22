@@ -1,0 +1,10 @@
+# Journal d'usage de l'IA
+
+Projet réalisé avec Claude Code, avec l'accord de l'enseignant. Claude Code a écrit le
+code, les workflows et la documentation. De mon côté : démarrage du Learner Lab, création
+des accès (GitHub App, clé Infracost), relecture et fusion des Pull Requests, approbation
+de prod.
+
+| Date et étape | Demande à l'IA | Ce qui a été retenu | Ce qui a été vérifié |
+|---|---|---|---|
+| 22/12/2026, fiches 1 à 3 | Buckets d'état, modules Terraform dev, CI | Modules propres au projet, un état par composant | fmt, validate, Checkov, actionlint |
