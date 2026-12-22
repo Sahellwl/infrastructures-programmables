@@ -10,7 +10,7 @@ et une instance EC2 servant une page Nginx.
 scripts/                 amorçage des buckets d'état, masquage du numéro de compte
 terraform/modules/       network (VPC) et application (security group, EC2)
 terraform/environments/  un dossier par environnement et par composant
-.github/workflows/       intégration continue
+.github/workflows/       intégration et déploiement continus
 ```
 
 Chaque composant a son propre état. `application` lit les sorties de `network` avec
@@ -65,6 +65,28 @@ résume le tout et est le seul statut exigé sur `main`.
 Terratest n'est pas demandé par les consignes. Les identifiants sont ceux, temporaires, du
 Learner Lab, conservés dans les secrets GitHub. Les Pull Requests venant d'un fork ne
 reçoivent aucun secret.
+
+## Déploiement continu
+
+À chaque fusion dans `main` : plan enregistré, résumé lisible, artefact, puis application de ce
+même plan, affichage des sorties et contrôle HTTP de la page. Dev et staging sont déployés sans
+approbation ; tout composant de `prod/` attend un commentaire `approve` sur une issue
+(`trstringer/manual-approval`), et seul le propriétaire du dépôt peut l'approuver.
+
+Le dépôt est public : le numéro de compte AWS est masqué, et le plan binaire est chiffré
+(secret `PLAN_PASSPHRASE`) et conservé un jour. Pour le relire :
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -in tfplan.enc -out tfplan
+```
+
+Limite du workflow statique : ajouter staging a demandé d'ajouter deux entrées à la matrice de
+la CI et deux jobs au CD.
+
+## Protection de `main`
+
+Pull Request obligatoire, une approbation, statut `check` réussi, règles appliquées aussi à
+l'administrateur.
 
 ## Pull Requests
 
