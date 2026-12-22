@@ -111,3 +111,5 @@ matrice les traite. Ajouter un environnement ou un composant ne demande qu'un do
 
 Les Pull Requests sont ouvertes par une GitHub App dédiée et approuvées par moi : GitHub
 interdit à l'auteur d'une Pull Request de l'approuver lui-même.
+
+Essai.
