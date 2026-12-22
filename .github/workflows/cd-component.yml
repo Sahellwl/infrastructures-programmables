@@ -1,0 +1,143 @@
+# Deploiement d'un composant : appele par cd.yml.
+name: CD composant
+
+on:
+  workflow_call:
+    inputs:
+      component:
+        description: Dossier sous terraform/environments, par exemple dev/network
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+  COMPONENT: ${{ inputs.component }}
+
+jobs:
+  deploy:
+    name: ${{ inputs.component }}
+    runs-on: ubuntu-latest
+    # Borne aussi l'attente de l'approbation, qui consomme des minutes.
+    timeout-minutes: 45
+    concurrency:
+      group: cd-${{ inputs.component }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform/environments/${{ inputs.component }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+          mask-aws-account-id: true
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - run: terraform init -input=false -no-color
+
+      - name: Plan
+        run: terraform plan -input=false -no-color -out=tfplan
+
+      - name: Plan lisible dans le resume
+        run: |
+          set -o pipefail
+          terraform show -no-color tfplan | bash "$GITHUB_WORKSPACE/scripts/mask.sh" > "$RUNNER_TEMP/plan.txt"
+          {
+            echo "## Plan $COMPONENT"
+            echo "Commit $GITHUB_SHA"
+            echo '```'
+            head -c 60000 "$RUNNER_TEMP/plan.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Le depot est public : le plan binaire est chiffre avant d'etre conserve.
+      - name: Chiffrement du plan
+        env:
+          PLAN_PASSPHRASE: ${{ secrets.PLAN_PASSPHRASE }}
+        run: openssl enc -aes-256-cbc -pbkdf2 -in tfplan -out tfplan.enc -pass env:PLAN_PASSPHRASE
+
+      - name: Nom de l'artefact
+        id: artifact
+        run: echo "name=plan-${COMPONENT//\//-}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: terraform/environments/${{ inputs.component }}/tfplan.enc
+          retention-days: 1
+          overwrite: true
+
+      - name: Contenu de la demande d'approbation
+        if: (startsWith(inputs.component, 'prod/') || inputs.component == 'dev/network')
+        run: |
+          {
+            echo "Composant : $COMPONENT"
+            echo "Commit : $GITHUB_SHA"
+            echo "Execution et artefact du plan : $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Répondre par un commentaire : approve ou deny."
+            echo '```'
+            head -c 50000 "$RUNNER_TEMP/plan.txt"
+            echo '```'
+          } > "$GITHUB_WORKSPACE/approval.md"
+
+      - uses: trstringer/manual-approval@v1
+        if: (startsWith(inputs.component, 'prod/') || inputs.component == 'dev/network')
+        timeout-minutes: 30
+        with:
+          secret: ${{ github.token }}
+          approvers: ${{ github.repository_owner }}
+          minimum-approvals: 1
+          issue-title: Deploiement ${{ inputs.component }} (execution ${{ github.run_id }})
+          issue-body-file-path: approval.md
+
+      - name: Trace de l'approbation
+        if: (startsWith(inputs.component, 'prod/') || inputs.component == 'dev/network')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Deploiement ${{ inputs.component }} (execution ${{ github.run_id }})
+        run: |
+          gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 30 --json number,title,comments \
+            --jq '.[] | select(.title == env.TITLE)
+                  | "Demande #\(.number), réponses : \([.comments[] | select(.author.login != "github-actions") | "\(.author.login) (\(.body | .[0:20]))"] | join(", "))"' \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply du plan enregistre
+        run: terraform apply -input=false -no-color tfplan
+
+      - name: Informations de deploiement
+        run: |
+          {
+            echo "## Outputs $COMPONENT"
+            echo '```'
+            terraform output -no-color | bash "$GITHUB_WORKSPACE/scripts/mask.sh"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verification HTTP
+        run: |
+          dns=$(terraform output -json | jq -r '.public_dns.value // empty')
+          [ -z "$dns" ] && exit 0
+          expected=" - ${COMPONENT%%/*}<"
+          # Nginx est installe au premier demarrage : on patiente.
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 5 "http://$dns" | grep -F -- "$expected"; then
+              echo "Verification HTTP réussie : http://$dns" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "La page attendue ne répond pas : http://$dns" >> "$GITHUB_STEP_SUMMARY"
+          exit 1

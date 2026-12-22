@@ -1,0 +1,24 @@
+# Workflow statique : un job par composant, network avant application.
+name: CD
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  dev-network:
+    uses: ./.github/workflows/cd-component.yml
+    with:
+      component: dev/network
+    secrets: inherit
+
+  dev-application:
+    needs: dev-network
+    uses: ./.github/workflows/cd-component.yml
+    with:
+      component: dev/application
+    secrets: inherit
