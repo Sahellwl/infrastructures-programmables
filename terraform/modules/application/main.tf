@@ -62,3 +62,4 @@ resource "aws_instance" "web" {
 
   tags = { Name = "${local.name}-web" }
 }
+# essai
