@@ -22,3 +22,16 @@ jobs:
     with:
       component: dev/application
     secrets: inherit
+
+  staging-network:
+    uses: ./.github/workflows/cd-component.yml
+    with:
+      component: staging/network
+    secrets: inherit
+
+  staging-application:
+    needs: staging-network
+    uses: ./.github/workflows/cd-component.yml
+    with:
+      component: staging/application
+    secrets: inherit
