@@ -1,0 +1,16 @@
+# Etat et cache Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+tfplan
+*.tfplan
+*.enc
+
+# Identifiants et cles
+.aws/
+credentials
+*.pem
+*.env
+
+# Consignes de l'enseignant, non publiees
+consignes/
