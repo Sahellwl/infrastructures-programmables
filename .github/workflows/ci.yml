@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [dev/network, dev/application]
+        component: [dev/network, dev/application, staging/network, staging/application]
     uses: ./.github/workflows/ci-component.yml
     with:
       component: ${{ matrix.component }}

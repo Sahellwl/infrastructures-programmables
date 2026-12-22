@@ -81,7 +81,7 @@ jobs:
           overwrite: true
 
       - name: Contenu de la demande d'approbation
-        if: (startsWith(inputs.component, 'prod/') || inputs.component == 'dev/network')
+        if: startsWith(inputs.component, 'prod/')
         run: |
           {
             echo "Composant : $COMPONENT"
@@ -94,7 +94,7 @@ jobs:
           } > "$GITHUB_WORKSPACE/approval.md"
 
       - uses: trstringer/manual-approval@v1
-        if: (startsWith(inputs.component, 'prod/') || inputs.component == 'dev/network')
+        if: startsWith(inputs.component, 'prod/')
         timeout-minutes: 30
         with:
           secret: ${{ github.token }}
@@ -104,7 +104,7 @@ jobs:
           issue-body-file-path: approval.md
 
       - name: Trace de l'approbation
-        if: (startsWith(inputs.component, 'prod/') || inputs.component == 'dev/network')
+        if: startsWith(inputs.component, 'prod/')
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: Deploiement ${{ inputs.component }} (execution ${{ github.run_id }})
