@@ -21,15 +21,6 @@ resource "aws_security_group" "web" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  # Echec volontaire : SSH ouvert, pour verifier que la CI bloque la fusion.
-  ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
   # checkov:skip=CKV_AWS_382:Trafic sortant complet, impose par l'architecture
   egress {
     description = "Tout le trafic sortant"
